@@ -1,0 +1,434 @@
+# WHOAMI Cyber Beast V2 Plymouth Theme
+# Asset-driven animation for Plymouth's script plugin.
+# Password/question callbacks deliberately replace all animation layers.
+
+Window.SetBackgroundTopColor(0.0, 0.0, 0.0);
+Window.SetBackgroundBottomColor(0.0, 0.0, 0.0);
+
+global.status = "normal";
+global.tick = 0;
+global.boot_progress = 0.0;
+
+cx = Window.GetX() + Window.GetWidth() / 2;
+cy = Window.GetY() + Window.GetHeight() / 2;
+
+if (Window.GetHeight() < 650)
+{
+    logo_offset_y = -65;
+    title_offset_y = 75;
+    subtitle_offset_y = 132;
+    status_offset_y = 160;
+    progress_offset_y = 193;
+    dots_offset_y = 223;
+}
+else
+{
+    logo_offset_y = -75;
+    title_offset_y = 100;
+    subtitle_offset_y = 177;
+    status_offset_y = 215;
+    progress_offset_y = 255;
+    dots_offset_y = 292;
+}
+
+# ----- Load assets -----
+for (i = 0; i < 4; i++)
+    flare[i] = Image("flare-" + i + ".png");
+
+for (i = 0; i < 8; i++)
+    beast_glitch[i] = Image("beast-glitch-" + i + ".png");
+
+for (i = 0; i < 6; i++)
+{
+    beast_pulse[i] = Image("beast-pulse-" + i + ".png");
+    title_glitch[i] = Image("title-glitch-" + i + ".png");
+}
+
+for (i = 0; i < 16; i++)
+    hud_ring[i] = Image("hud-ring-" + i + ".png");
+
+beast_silhouette = Image("beast-silhouette.png");
+beast_logo = Image("beast-logo.png");
+scan_beam = Image("scan-beam.png");
+title_final = Image("title-final.png");
+subtitle_image = Image("subtitle.png");
+status_image = Image("status.png");
+progress_track_image = Image("progress-track.png");
+progress_fill_source = Image("progress-fill.png");
+dot_on = Image("dot-on.png");
+dot_off = Image("dot-off.png");
+particle_image = Image("particle.png");
+prompt_panel_image = Image("prompt-panel.png");
+
+# ----- Main sprite layout -----
+flare_sprite = Sprite(flare[0]);
+flare_sprite.SetPosition(cx - flare[0].GetWidth() / 2,
+                         cy - flare[0].GetHeight() / 2, 10);
+
+ring_sprite = Sprite(hud_ring[0]);
+ring_x = cx - hud_ring[0].GetWidth() / 2;
+ring_y = cy - hud_ring[0].GetHeight() / 2 + logo_offset_y;
+ring_sprite.SetPosition(ring_x, ring_y, 20);
+
+logo_sprite = Sprite(beast_silhouette);
+logo_x = cx - beast_logo.GetWidth() / 2;
+logo_y = cy - beast_logo.GetHeight() / 2 + logo_offset_y;
+logo_sprite.SetPosition(logo_x, logo_y, 30);
+
+scan_sprite = Sprite(scan_beam);
+scan_sprite.SetPosition(cx - scan_beam.GetWidth() / 2, logo_y, 35);
+
+title_sprite = Sprite(title_final);
+title_x = cx - title_final.GetWidth() / 2;
+title_y = cy + title_offset_y;
+title_sprite.SetPosition(title_x, title_y, 40);
+
+subtitle_sprite = Sprite(subtitle_image);
+subtitle_sprite.SetPosition(cx - subtitle_image.GetWidth() / 2,
+                            cy + subtitle_offset_y, 41);
+
+status_sprite = Sprite(status_image);
+status_sprite.SetPosition(cx - status_image.GetWidth() / 2,
+                          cy + status_offset_y, 42);
+
+progress_track_sprite = Sprite(progress_track_image);
+progress_track_x = cx - progress_track_image.GetWidth() / 2;
+progress_track_y = cy + progress_offset_y;
+progress_track_sprite.SetPosition(progress_track_x, progress_track_y, 45);
+
+progress_fill_sprite = Sprite();
+progress_fill_sprite.SetPosition(progress_track_x + 15, progress_track_y + 6, 46);
+
+for (i = 0; i < 4; i++)
+{
+    dots[i] = Sprite(dot_off);
+    dots[i].SetPosition(cx - 45 + i * 30, cy + dots_offset_y, 47);
+}
+
+particle_base_x[0] = cx - 205;
+particle_base_x[1] = cx - 150;
+particle_base_x[2] = cx - 85;
+particle_base_x[3] = cx + 175;
+particle_base_x[4] = cx + 135;
+particle_base_x[5] = cx + 70;
+particle_base_y[0] = cy + 65;
+particle_base_y[1] = cy - 40;
+particle_base_y[2] = cy - 130;
+particle_base_y[3] = cy + 60;
+particle_base_y[4] = cy - 55;
+particle_base_y[5] = cy - 145;
+
+for (i = 0; i < 6; i++)
+{
+    particles[i] = Sprite(particle_image);
+    particles[i].SetPosition(particle_base_x[i], particle_base_y[i], 25);
+}
+
+# ----- Prompt layer -----
+prompt_panel_sprite = Sprite(prompt_panel_image);
+prompt_panel_x = cx - prompt_panel_image.GetWidth() / 2;
+prompt_panel_y = cy - prompt_panel_image.GetHeight() / 2;
+prompt_panel_sprite.SetPosition(prompt_panel_x, prompt_panel_y, 10000);
+prompt_panel_sprite.SetOpacity(0);
+
+# ----- Visibility helpers -----
+fun hide_visuals()
+{
+    flare_sprite.SetOpacity(0);
+    ring_sprite.SetOpacity(0);
+    logo_sprite.SetOpacity(0);
+    scan_sprite.SetOpacity(0);
+    title_sprite.SetOpacity(0);
+    subtitle_sprite.SetOpacity(0);
+    status_sprite.SetOpacity(0);
+    progress_track_sprite.SetOpacity(0);
+    progress_fill_sprite.SetOpacity(0);
+    for (j = 0; j < 4; j++)
+        dots[j].SetOpacity(0);
+    for (j = 0; j < 6; j++)
+        particles[j].SetOpacity(0);
+}
+
+fun show_final()
+{
+    ring_frame = Math.Int(global.tick / 3) % 16;
+    pulse_frame = Math.Int(global.tick / 6) % 6;
+    ring_sprite.SetImage(hud_ring[ring_frame]);
+    logo_sprite.SetImage(beast_pulse[pulse_frame]);
+    ring_sprite.SetOpacity(1);
+    logo_sprite.SetOpacity(1);
+    title_sprite.SetImage(title_final);
+    title_sprite.SetX(title_x);
+    title_sprite.SetY(title_y);
+    title_sprite.SetOpacity(1);
+    subtitle_sprite.SetOpacity(1);
+    status_sprite.SetOpacity(1);
+    progress_track_sprite.SetOpacity(1);
+    if (global.boot_progress > 0.0)
+        progress_fill_sprite.SetOpacity(1);
+}
+
+fun animate_dots()
+{
+    active = Math.Int(global.tick / 8) % 4;
+    for (j = 0; j < 4; j++)
+    {
+        if (j == active)
+            dots[j].SetImage(dot_on);
+        else
+            dots[j].SetImage(dot_off);
+        dots[j].SetOpacity(1);
+    }
+}
+
+fun animate_particles()
+{
+    for (j = 0; j < 6; j++)
+    {
+        phase = (global.tick + j * 17) % 100;
+        particles[j].SetX(particle_base_x[j]);
+        particles[j].SetY(particle_base_y[j] - phase / 3);
+        if (phase < 82)
+            particles[j].SetOpacity(0.70);
+        else
+            particles[j].SetOpacity(0);
+    }
+}
+
+# ----- Main timeline, normally around 50 refreshes/second -----
+fun refresh_callback()
+{
+    global.tick++;
+
+    if (global.status != "normal")
+    {
+        hide_visuals();
+        return;
+    }
+
+    hide_visuals();
+
+    # 0.00-0.40 s: deliberate black frame.
+    if (global.tick < 20)
+        return;
+
+    # 0.40-0.90 s: four-stage horizontal energy sweep.
+    if (global.tick < 45)
+    {
+        frame = Math.Int((global.tick - 20) / 6);
+        if (frame > 3)
+            frame = 3;
+        flare_sprite.SetImage(flare[frame]);
+        flare_sprite.SetOpacity(1);
+        return;
+    }
+
+    # 0.90-1.70 s: silhouette scan and core/eye ignition.
+    if (global.tick < 85)
+    {
+        frame = Math.Int((global.tick - 45) / 7) % 6;
+        logo_sprite.SetImage(beast_pulse[frame]);
+        logo_sprite.SetOpacity(1);
+        scan_sprite.SetY(logo_y + ((global.tick - 45) * 9) % beast_logo.GetHeight());
+        scan_sprite.SetOpacity(0.9);
+        return;
+    }
+
+    # 1.70-2.60 s: sliced emblem and WHOAMI data glitch.
+    if (global.tick < 130)
+    {
+        logo_frame = Math.Int((global.tick - 85) / 3) % 8;
+        title_frame = Math.Int((global.tick - 85) / 4) % 6;
+        logo_sprite.SetImage(beast_glitch[logo_frame]);
+        logo_sprite.SetX(logo_x + ((logo_frame % 3) - 1) * 4);
+        logo_sprite.SetOpacity(1);
+        title_sprite.SetImage(title_glitch[title_frame]);
+        title_sprite.SetX(title_x + ((title_frame % 3) - 1) * 5);
+        title_sprite.SetY(title_y);
+        title_sprite.SetOpacity(1);
+        return;
+    }
+
+    # Reset coordinates after glitch offsets.
+    logo_sprite.SetX(logo_x);
+    title_sprite.SetX(title_x);
+
+    # 2.60-3.80 s: counter-rotating HUD assembly and scan pass.
+    if (global.tick < 190)
+    {
+        ring_frame = Math.Int((global.tick - 130) / 2) % 16;
+        pulse_frame = Math.Int((global.tick - 130) / 6) % 6;
+        ring_sprite.SetImage(hud_ring[ring_frame]);
+        logo_sprite.SetImage(beast_pulse[pulse_frame]);
+        ring_sprite.SetOpacity(1);
+        logo_sprite.SetOpacity(1);
+        scan_sprite.SetY(logo_y + ((global.tick - 130) * 7) % beast_logo.GetHeight());
+        scan_sprite.SetOpacity(0.65);
+        animate_particles();
+        return;
+    }
+
+    # 3.80-5.00 s: complete reveal and actual boot progress.
+    if (global.tick < 250)
+    {
+        show_final();
+        animate_particles();
+        return;
+    }
+
+    # Idle until Plymouth exits: animated ring, pulse, particles and dots.
+    show_final();
+    animate_particles();
+    animate_dots();
+}
+
+Plymouth.SetRefreshFunction(refresh_callback);
+
+# ----- Actual Plymouth boot progress -----
+fun progress_callback(duration, progress)
+{
+    global.boot_progress = progress;
+    width = Math.Int(progress_fill_source.GetWidth() * progress);
+    if (width < 1)
+    {
+        progress_fill_sprite.SetOpacity(0);
+    }
+    else
+    {
+        progress_fill_image = progress_fill_source.Scale(width, progress_fill_source.GetHeight());
+        progress_fill_sprite.SetImage(progress_fill_image);
+        if (global.status == "normal" && global.tick >= 190)
+            progress_fill_sprite.SetOpacity(1);
+    }
+}
+
+Plymouth.SetBootProgressFunction(progress_callback);
+
+# ----- Password dialog for LUKS/encrypted root -----
+fun dialog_setup()
+{
+    dialog.entry.image = Image("entry.png");
+    dialog.entry.sprite = Sprite(dialog.entry.image);
+    dialog.entry.x = cx - dialog.entry.image.GetWidth() / 2;
+    dialog.entry.y = prompt_panel_y + 104;
+    dialog.entry.z = 10001;
+    dialog.entry.sprite.SetPosition(dialog.entry.x, dialog.entry.y, dialog.entry.z);
+
+    dialog.prompt.sprite = Sprite();
+    dialog.prompt.sprite.SetPosition(cx, prompt_panel_y + 62, 10002);
+
+    dialog.bullet_image = Image("bullet.png");
+    global.dialog = dialog;
+}
+
+fun dialog_opacity(opacity)
+{
+    prompt_panel_sprite.SetOpacity(opacity);
+    dialog.entry.sprite.SetOpacity(opacity);
+    dialog.prompt.sprite.SetOpacity(opacity);
+    for (index = 0; dialog.bullet[index]; index++)
+        dialog.bullet[index].sprite.SetOpacity(opacity);
+}
+
+fun display_password_callback(prompt, bullets)
+{
+    global.status = "password";
+    hide_visuals();
+
+    if (!global.dialog)
+        dialog_setup();
+
+    dialog_opacity(1);
+    prompt_image = Image.Text(prompt, 0.88, 0.96, 1.0);
+    dialog.prompt.sprite.SetImage(prompt_image);
+    dialog.prompt.sprite.SetX(cx - prompt_image.GetWidth() / 2);
+    dialog.prompt.sprite.SetY(prompt_panel_y + 60);
+
+    if (bullets > 30)
+        bullets = 30;
+
+    bullet_step = 14;
+    total_width = bullets * bullet_step;
+    start_x = cx - total_width / 2;
+    bullet_y = dialog.entry.y + dialog.entry.image.GetHeight() / 2 - dialog.bullet_image.GetHeight() / 2;
+
+    for (index = 0; dialog.bullet[index] || index < bullets; index++)
+    {
+        if (!dialog.bullet[index])
+        {
+            dialog.bullet[index].sprite = Sprite(dialog.bullet_image);
+            dialog.bullet[index].sprite.SetPosition(start_x + index * bullet_step,
+                                                    bullet_y, dialog.entry.z + 1);
+        }
+        dialog.bullet[index].sprite.SetX(start_x + index * bullet_step);
+        dialog.bullet[index].sprite.SetY(bullet_y);
+        if (index < bullets)
+            dialog.bullet[index].sprite.SetOpacity(1);
+        else
+            dialog.bullet[index].sprite.SetOpacity(0);
+    }
+}
+
+Plymouth.SetDisplayPasswordFunction(display_password_callback);
+
+# ----- Generic question prompt -----
+question_prompt = Sprite();
+question_entry = Sprite();
+question_prompt.SetPosition(0, 0, 10010);
+question_entry.SetPosition(0, 0, 10011);
+question_prompt.SetOpacity(0);
+question_entry.SetOpacity(0);
+
+fun display_question_callback(prompt, entry)
+{
+    global.status = "question";
+    hide_visuals();
+    prompt_panel_sprite.SetOpacity(1);
+
+    q_img = Image.Text(prompt, 0.88, 0.96, 1.0);
+    a_img = Image.Text(entry, 0.10, 0.82, 1.0);
+    question_prompt.SetImage(q_img);
+    question_entry.SetImage(a_img);
+    question_prompt.SetX(cx - q_img.GetWidth() / 2);
+    question_prompt.SetY(prompt_panel_y + 62);
+    question_entry.SetX(cx - a_img.GetWidth() / 2);
+    question_entry.SetY(prompt_panel_y + 116);
+    question_prompt.SetOpacity(1);
+    question_entry.SetOpacity(1);
+}
+
+Plymouth.SetDisplayQuestionFunction(display_question_callback);
+
+fun display_normal_callback()
+{
+    global.status = "normal";
+    prompt_panel_sprite.SetOpacity(0);
+    if (global.dialog)
+        dialog_opacity(0);
+    question_prompt.SetOpacity(0);
+    question_entry.SetOpacity(0);
+}
+
+Plymouth.SetDisplayNormalFunction(display_normal_callback);
+
+# ----- Boot messages -----
+message_sprite = Sprite();
+message_sprite.SetPosition(20, Window.GetY() + Window.GetHeight() - 40, 10020);
+message_sprite.SetOpacity(0);
+
+fun message_callback(text)
+{
+    message_image = Image.Text(text, 0.60, 0.82, 0.92);
+    message_sprite.SetImage(message_image);
+    message_sprite.SetOpacity(1);
+}
+
+Plymouth.SetMessageFunction(message_callback);
+
+fun quit_callback()
+{
+    if (global.status == "normal")
+        show_final();
+}
+
+Plymouth.SetQuitFunction(quit_callback);

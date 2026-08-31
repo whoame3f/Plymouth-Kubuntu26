@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=WHOAMI Cyber Beast V2
+Description=Layered cyber-beast Linux animation with safe password and question prompts
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/whoami-cyber-v2
+ScriptFile=/usr/share/plymouth/themes/whoami-cyber-v2/whoami-cyber-v2.script
